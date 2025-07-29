@@ -1,13 +1,13 @@
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
-  FormLabel,
-  FormMessage
+  FormLabel
 } from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
 import { trpc } from "@/lib/trpc"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
@@ -30,24 +30,27 @@ function QuestionnaireForm() {
   const form = useForm<CreateQuestionnaireSchema>({
     resolver: zodResolver(CREATE_QUESTIONNAIRE_SCHEMA),
     defaultValues: {
-      question: ""
+      items: []
     }
   })
 
+  const items = [
+    { id: "interior", label: "Interior work" },
+    { id: "exterior", label: "Exterior work" },
+    { id: "addition", label: "Property additions" }
+  ] as const
+
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
 
   const { mutateAsync: createQuestionnaire } = useMutation(
     trpc.questionnaires.create.mutationOptions()
   )
-  const queryClient = useQueryClient()
 
   const onSubmit = async (data: CreateQuestionnaireSchema) => {
     try {
       const questionnaire = await createQuestionnaire(data)
-
-      // Invalidate the questionnaires query to refetch the latest data
-      queryClient.invalidateQueries({ queryKey: trpc.questionnaires.pathKey() })
-
+      await queryClient.invalidateQueries({ queryKey: trpc.questionnaires.pathKey() })
       navigate(`/questionnaires/${questionnaire.id}`)
     } catch (error) {
       console.error(error)
@@ -59,14 +62,33 @@ function QuestionnaireForm() {
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
         <FormField
           control={form.control}
-          name="question"
+          name="items"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Project Name</FormLabel>
-              <FormControl>
-                <Input autoFocus {...field} />
-              </FormControl>
-              <FormMessage />
+              <FormLabel>Question 1: Work Type</FormLabel>
+              <FormDescription>What kind of work are you doing?</FormDescription>
+              <div className="flex flex-col gap-2">
+                {items.map((item) => {
+                  const isChecked = field.value?.includes(item.id)
+                  return (
+                    <FormItem key={item.id} className="flex flex-row items-center space-x-2">
+                      <FormControl>
+                        <Checkbox
+                          checked={isChecked}
+                          onCheckedChange={(checked) => {
+                            if (checked && !isChecked) {
+                              field.onChange([...field.value, item.id])
+                            } else if (!checked && isChecked) {
+                              field.onChange(field.value.filter((val) => val !== item.id))
+                            }
+                          }}
+                        />
+                      </FormControl>
+                      <FormLabel className="text-sm font-normal">{item.label}</FormLabel>
+                    </FormItem>
+                  )
+                })}
+              </div>
             </FormItem>
           )}
         />
