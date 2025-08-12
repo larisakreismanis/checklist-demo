@@ -1,3 +1,5 @@
+// app/routes/CreateQuestionnairePage.tsx
+
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -11,12 +13,13 @@ import {
 import { trpc } from "@/lib/trpc"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useEffect } from "react"
 import { useForm } from "react-hook-form"
 import { useNavigate } from "react-router"
 import {
   CREATE_QUESTIONNAIRE_SCHEMA,
   CreateQuestionnaireSchema
-} from "/workspace/backend/app/schemas/questionnaire.ts"
+} from "/workspace/backend/app/schemas/questionnaire"
 
 export function CreateQuestionnairePage() {
   return (
@@ -30,14 +33,68 @@ function QuestionnaireForm() {
   const form = useForm<CreateQuestionnaireSchema>({
     resolver: zodResolver(CREATE_QUESTIONNAIRE_SCHEMA),
     defaultValues: {
-      items: []
+      workTypes: [],
+      interiorWorkDetails: [],
+      exteriorWorkDetails: [],
+      propertyAdditionDetail: "" // single option
     }
   })
+
+  const { watch, setValue } = form
+  const workTypes = watch("workTypes") ?? []
+  const interiorSelected = workTypes.includes("interior")
+  const exteriorSelected = workTypes.includes("exterior")
+  const additionSelected = workTypes.includes("addition")
+
+  // Safety nets
+  useEffect(() => {
+    if (!interiorSelected) {
+      setValue("interiorWorkDetails", [], { shouldDirty: true, shouldValidate: true })
+    }
+  }, [interiorSelected, setValue])
+
+  useEffect(() => {
+    if (!exteriorSelected) {
+      setValue("exteriorWorkDetails", [], { shouldDirty: true, shouldValidate: true })
+    }
+  }, [exteriorSelected, setValue])
+
+  useEffect(() => {
+    if (!additionSelected) {
+      setValue("propertyAdditionDetail", "", { shouldDirty: true, shouldValidate: true })
+    }
+  }, [additionSelected, setValue])
 
   const items = [
     { id: "interior", label: "Interior work" },
     { id: "exterior", label: "Exterior work" },
     { id: "addition", label: "Property additions" }
+  ] as const
+
+  const interiorWorkItems = [
+    { id: "flooring", label: "Flooring" },
+    { id: "bathroomRemodel", label: "Bathroom remodel" },
+    { id: "newBathroom", label: "New bathroom" },
+    { id: "newLaundryRoom", label: "New laundry room" },
+    { id: "electrical", label: "Electrical work" },
+    { id: "other", label: "Other" }
+  ] as const
+
+  const exteriorWorkItems = [
+    { id: "roofMod", label: "Roof modifications or repair" },
+    { id: "garageDoor", label: "Garage door replacement" },
+    { id: "deckConstruction", label: "Deck construction" },
+    { id: "garageMods", label: "Garage modifications" },
+    { id: "exteriorDoors", label: "Exterior doors" },
+    { id: "fencing", label: "Fencing" },
+    { id: "other", label: "Other" }
+  ] as const
+
+  const propertyAdditionItems = [
+    { id: "adu", label: "ADU (Accessory dwelling unit)" },
+    { id: "garageConversion", label: "Garage conversion" },
+    { id: "basementAttic", label: "Basement/attic conversion" },
+    { id: "other", label: "Other" }
   ] as const
 
   const navigate = useNavigate()
@@ -60,12 +117,13 @@ function QuestionnaireForm() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+        {/* Q1: Work Types */}
         <FormField
           control={form.control}
-          name="items"
+          name="workTypes"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Question 1: Work Type</FormLabel>
+              <FormLabel>Work Type</FormLabel>
               <FormDescription>What kind of work are you doing?</FormDescription>
               <div className="flex flex-col gap-2">
                 {items.map((item) => {
@@ -75,11 +133,23 @@ function QuestionnaireForm() {
                       <FormControl>
                         <Checkbox
                           checked={isChecked}
-                          onCheckedChange={(checked) => {
+                          onCheckedChange={(checkedVal) => {
+                            const checked = Boolean(checkedVal)
                             if (checked && !isChecked) {
-                              field.onChange([...field.value, item.id])
+                              field.onChange([...(field.value ?? []), item.id])
                             } else if (!checked && isChecked) {
-                              field.onChange(field.value.filter((val) => val !== item.id))
+                              const next = (field.value ?? []).filter((val) => val !== item.id)
+                              field.onChange(next)
+
+                              if (item.id === "interior") {
+                                setValue("interiorWorkDetails", [], { shouldDirty: true })
+                              }
+                              if (item.id === "exterior") {
+                                setValue("exteriorWorkDetails", [], { shouldDirty: true })
+                              }
+                              if (item.id === "addition") {
+                                setValue("propertyAdditionDetail", "", { shouldDirty: true })
+                              }
                             }
                           }}
                         />
@@ -92,6 +162,118 @@ function QuestionnaireForm() {
             </FormItem>
           )}
         />
+
+        {/* Q2: Interior Work Details */}
+        {interiorSelected && (
+          <FormField
+            control={form.control}
+            name="interiorWorkDetails"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Interior work details</FormLabel>
+                <FormDescription>What kind of interior work are you doing?</FormDescription>
+                <div className="flex flex-col gap-2">
+                  {interiorWorkItems.map((item) => {
+                    const isChecked = field.value?.includes(item.id)
+                    return (
+                      <FormItem key={item.id} className="flex flex-row items-center space-x-2">
+                        <FormControl>
+                          <Checkbox
+                            checked={isChecked}
+                            onCheckedChange={(checkedVal) => {
+                              const checked = Boolean(checkedVal)
+                              if (checked && !isChecked) {
+                                field.onChange([...(field.value ?? []), item.id])
+                              } else if (!checked && isChecked) {
+                                field.onChange((field.value ?? []).filter((val) => val !== item.id))
+                              }
+                            }}
+                          />
+                        </FormControl>
+                        <FormLabel className="text-sm font-normal">{item.label}</FormLabel>
+                      </FormItem>
+                    )
+                  })}
+                </div>
+              </FormItem>
+            )}
+          />
+        )}
+
+        {/* Q3: Exterior Work Details */}
+        {exteriorSelected && (
+          <FormField
+            control={form.control}
+            name="exteriorWorkDetails"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Exterior work details</FormLabel>
+                <FormDescription>What kind of exterior work are you doing?</FormDescription>
+                <div className="flex flex-col gap-2">
+                  {exteriorWorkItems.map((item) => {
+                    const isChecked = field.value?.includes(item.id)
+                    return (
+                      <FormItem key={item.id} className="flex flex-row items-center space-x-2">
+                        <FormControl>
+                          <Checkbox
+                            checked={isChecked}
+                            onCheckedChange={(checkedVal) => {
+                              const checked = Boolean(checkedVal)
+                              if (checked && !isChecked) {
+                                field.onChange([...(field.value ?? []), item.id])
+                              } else if (!checked && isChecked) {
+                                field.onChange((field.value ?? []).filter((val) => val !== item.id))
+                              }
+                            }}
+                          />
+                        </FormControl>
+                        <FormLabel className="text-sm font-normal">{item.label}</FormLabel>
+                      </FormItem>
+                    )
+                  })}
+                </div>
+              </FormItem>
+            )}
+          />
+        )}
+
+        {/* Q4: Property Addition Details (single select) */}
+        {additionSelected && (
+          <FormField
+            control={form.control}
+            name="propertyAdditionDetail"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Property addition details</FormLabel>
+                <FormDescription>What kind of property addition are you doing?</FormDescription>
+                <div className="flex flex-col gap-2">
+                  {propertyAdditionItems.map((item) => {
+                    const isChecked = field.value === item.id
+                    return (
+                      <FormItem key={item.id} className="flex flex-row items-center space-x-2">
+                        <FormControl>
+                          <Checkbox
+                            checked={isChecked}
+                            onCheckedChange={(checkedVal) => {
+                              const checked = Boolean(checkedVal)
+                              if (checked) {
+                                field.onChange(item.id)
+                              } else if (isChecked) {
+                                field.onChange("")
+                              }
+                            }}
+                          />
+                        </FormControl>
+                        <FormLabel className="text-sm font-normal">{item.label}</FormLabel>
+                      </FormItem>
+                    )
+                  })}
+                </div>
+              </FormItem>
+            )}
+          />
+        )}
+
         <Button type="submit" className="self-start">
           Submit
         </Button>
