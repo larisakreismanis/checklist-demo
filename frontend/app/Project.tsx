@@ -40,7 +40,6 @@ export function Project() {
 
       <div className="flex flex-col gap-2 mt-4">
         <Subheading>Scope of Work Questionnaire</Subheading>
-        <div className="flex flex-col gap-4">Your take-home assignment response goes here!</div>
         <CreateQuestionnairePage />
       </div>
     </div>

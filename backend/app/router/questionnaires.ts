@@ -4,31 +4,20 @@ import { TRPCError } from "@trpc/server"
 import { z } from "zod"
 
 export const questionnaires = router({
-  get: procedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
-    const questionnaire = ctx.cradle.questionnaires.get(input.id)
-
-    if (!questionnaire) {
-      throw new TRPCError({
-        code: "NOT_FOUND",
-        message: "Questionnaire not found."
-      })
+  get: procedure.input(z.object({ id: z.string() })).query(({ ctx, input }) => {
+    const q = ctx.cradle.questionnaires.get(input.id)
+    if (!q) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "Questionnaire not found." })
     }
-
-    return questionnaire
+    return ctx.cradle.questionnaires.toModel(q)
   }),
 
-  list: procedure.query(async ({ ctx }) => {
-    const records = ctx.cradle.questionnaires.getAll()
-    return records.map((record) => ({
-      id: record.id,
-      createdAt: record.createdAt,
-      name: record.name
-    }))
+  list: procedure.query(({ ctx }) => {
+    return ctx.cradle.questionnaires.getAll().map((r) => ctx.cradle.questionnaires.toModel(r))
   }),
 
   create: procedure.input(CREATE_QUESTIONNAIRE_SCHEMA).mutation(({ ctx, input }) => {
-    const questionnaire = ctx.cradle.questionnaires.add(input)
-
-    return ctx.cradle.questionnaires.toModel(questionnaire)
+    const created = ctx.cradle.questionnaires.add(input)
+    return ctx.cradle.questionnaires.toModel(created)
   })
 })

@@ -1,5 +1,3 @@
-// app/routes/CreateQuestionnairePage.tsx
-
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -8,7 +6,8 @@ import {
   FormDescription,
   FormField,
   FormItem,
-  FormLabel
+  FormLabel,
+  FormMessage
 } from "@/components/ui/form"
 import { trpc } from "@/lib/trpc"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -36,7 +35,7 @@ function QuestionnaireForm() {
       workTypes: [],
       interiorWorkDetails: [],
       exteriorWorkDetails: [],
-      propertyAdditionDetail: "" // single option
+      propertyAdditionDetail: ""
     }
   })
 
@@ -46,7 +45,7 @@ function QuestionnaireForm() {
   const exteriorSelected = workTypes.includes("exterior")
   const additionSelected = workTypes.includes("addition")
 
-  // Safety nets
+  // Safety nets, clear dependent values when parent is off
   useEffect(() => {
     if (!interiorSelected) {
       setValue("interiorWorkDetails", [], { shouldDirty: true, shouldValidate: true })
@@ -93,13 +92,14 @@ function QuestionnaireForm() {
   const propertyAdditionItems = [
     { id: "adu", label: "ADU (Accessory dwelling unit)" },
     { id: "garageConversion", label: "Garage conversion" },
-    { id: "basementAttic", label: "Basement/attic conversion" },
+    { id: "basementAttic", label: "Basement or attic conversion" },
     { id: "other", label: "Other" }
   ] as const
 
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
+  // Save like Create Project
   const { mutateAsync: createQuestionnaire } = useMutation(
     trpc.questionnaires.create.mutationOptions()
   )
@@ -123,8 +123,8 @@ function QuestionnaireForm() {
           name="workTypes"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Work Type</FormLabel>
-              <FormDescription>What kind of work are you doing?</FormDescription>
+              <FormLabel>Work type</FormLabel>
+              <FormDescription>Select one or more</FormDescription>
               <div className="flex flex-col gap-2">
                 {items.map((item) => {
                   const isChecked = field.value?.includes(item.id)
@@ -140,15 +140,23 @@ function QuestionnaireForm() {
                             } else if (!checked && isChecked) {
                               const next = (field.value ?? []).filter((val) => val !== item.id)
                               field.onChange(next)
-
                               if (item.id === "interior") {
-                                setValue("interiorWorkDetails", [], { shouldDirty: true })
+                                setValue("interiorWorkDetails", [], {
+                                  shouldDirty: true,
+                                  shouldValidate: true
+                                })
                               }
                               if (item.id === "exterior") {
-                                setValue("exteriorWorkDetails", [], { shouldDirty: true })
+                                setValue("exteriorWorkDetails", [], {
+                                  shouldDirty: true,
+                                  shouldValidate: true
+                                })
                               }
                               if (item.id === "addition") {
-                                setValue("propertyAdditionDetail", "", { shouldDirty: true })
+                                setValue("propertyAdditionDetail", "", {
+                                  shouldDirty: true,
+                                  shouldValidate: true
+                                })
                               }
                             }
                           }}
@@ -159,6 +167,7 @@ function QuestionnaireForm() {
                   )
                 })}
               </div>
+              <FormMessage />
             </FormItem>
           )}
         />
@@ -171,7 +180,7 @@ function QuestionnaireForm() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Interior work details</FormLabel>
-                <FormDescription>What kind of interior work are you doing?</FormDescription>
+                <FormDescription>Select all that apply</FormDescription>
                 <div className="flex flex-col gap-2">
                   {interiorWorkItems.map((item) => {
                     const isChecked = field.value?.includes(item.id)
@@ -195,6 +204,7 @@ function QuestionnaireForm() {
                     )
                   })}
                 </div>
+                <FormMessage />
               </FormItem>
             )}
           />
@@ -208,7 +218,7 @@ function QuestionnaireForm() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Exterior work details</FormLabel>
-                <FormDescription>What kind of exterior work are you doing?</FormDescription>
+                <FormDescription>Select all that apply</FormDescription>
                 <div className="flex flex-col gap-2">
                   {exteriorWorkItems.map((item) => {
                     const isChecked = field.value?.includes(item.id)
@@ -232,12 +242,13 @@ function QuestionnaireForm() {
                     )
                   })}
                 </div>
+                <FormMessage />
               </FormItem>
             )}
           />
         )}
 
-        {/* Q4: Property Addition Details (single select) */}
+        {/* Q4: Property Addition Details, single select */}
         {additionSelected && (
           <FormField
             control={form.control}
@@ -245,7 +256,7 @@ function QuestionnaireForm() {
             render={({ field }) => (
               <FormItem>
                 <FormLabel>Property addition details</FormLabel>
-                <FormDescription>What kind of property addition are you doing?</FormDescription>
+                <FormDescription>Select one option</FormDescription>
                 <div className="flex flex-col gap-2">
                   {propertyAdditionItems.map((item) => {
                     const isChecked = field.value === item.id
@@ -269,13 +280,14 @@ function QuestionnaireForm() {
                     )
                   })}
                 </div>
+                <FormMessage />
               </FormItem>
             )}
           />
         )}
 
         <Button type="submit" className="self-start">
-          Submit
+          Create Questionnaire
         </Button>
       </form>
     </Form>
