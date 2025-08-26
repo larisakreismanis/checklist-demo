@@ -12,13 +12,15 @@ import {
 import { trpc } from "@/lib/trpc"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useNavigate } from "react-router"
 import {
   CREATE_QUESTIONNAIRE_SCHEMA,
   CreateQuestionnaireSchema
 } from "/workspace/backend/app/schemas/questionnaire"
+
+type ResultType = "IN_HOUSE" | "OTC" | "NONE"
 
 export function CreateQuestionnairePage() {
   return (
@@ -28,7 +30,48 @@ export function CreateQuestionnairePage() {
   )
 }
 
+function determineRequirement({
+  location = "San Francisco, CA", // hardcoded or extend schema later
+  interior = [],
+  exterior = [],
+  addition = ""
+}: {
+  location?: string
+  interior: string[]
+  exterior: string[]
+  addition: string
+}): ResultType {
+  const structuralWork = ["deckConstruction", "garageMods"]
+  const propertyAdditionWork = ["adu", "garageConversion", "basementAttic", "other"]
+
+  // In-House Review triggers
+  if (
+    (addition && propertyAdditionWork.includes(addition)) ||
+    interior.includes("newBathroom") ||
+    interior.includes("newLaundryRoom") ||
+    interior.includes("other") ||
+    exterior.includes("other") ||
+    (location === "San Francisco, CA" && structuralWork.some((w) => exterior.includes(w)))
+  ) {
+    return "IN_HOUSE"
+  }
+
+  // OTC Review triggers
+  if (
+    interior.includes("bathroomRemodel") ||
+    interior.includes("electrical") ||
+    exterior.includes("roofMod") ||
+    (exterior.includes("garageDoor") && exterior.includes("exteriorDoors"))
+  ) {
+    return "OTC"
+  }
+
+  // No permit otherwise
+  return "NONE"
+}
+
 function QuestionnaireForm() {
+  const [result, setResult] = useState<ResultType | null>(null)
   const form = useForm<CreateQuestionnaireSchema>({
     resolver: zodResolver(CREATE_QUESTIONNAIRE_SCHEMA),
     defaultValues: {
@@ -106,9 +149,19 @@ function QuestionnaireForm() {
 
   const onSubmit = async (data: CreateQuestionnaireSchema) => {
     try {
-      const questionnaire = await createQuestionnaire(data)
+      await createQuestionnaire(data)
+
+      //const questionnaire = await createQuestionnaire(data)
       await queryClient.invalidateQueries({ queryKey: trpc.questionnaires.pathKey() })
-      navigate(`/questionnaires/${questionnaire.id}`)
+      //navigate(`/questionnaires/${questionnaire.id}`)
+
+      const permit = determineRequirement({
+        interior: data.interiorWorkDetails ?? [],
+        exterior: data.exteriorWorkDetails ?? [],
+        addition: data.propertyAdditionDetail ?? ""
+      })
+
+      setResult(permit)
     } catch (error) {
       console.error(error)
     }
@@ -290,6 +343,35 @@ function QuestionnaireForm() {
           Create Questionnaire
         </Button>
       </form>
+      {result && (
+        <div className="border rounded p-4 mt-4">
+          {result === "IN_HOUSE" && (
+            <>
+              <h2 className="font-bold text-lg">✅ In-House Review Process</h2>
+              <ul className="list-disc ml-5 mt-2">
+                <li>A building permit is required.</li>
+                <li>Include plan sets.</li>
+                <li>Submit application for in-house review.</li>
+              </ul>
+            </>
+          )}
+          {result === "OTC" && (
+            <>
+              <h2 className="font-bold text-lg">✅ Over-the-Counter Submission Process</h2>
+              <ul className="list-disc ml-5 mt-2">
+                <li>A building permit is required.</li>
+                <li>Submit application for OTC review.</li>
+              </ul>
+            </>
+          )}
+          {result === "NONE" && (
+            <>
+              <h2 className="font-bold text-lg">❌ No Permit Required</h2>
+              <p className="mt-2">Nothing is required! You’re set to build.</p>
+            </>
+          )}
+        </div>
+      )}
     </Form>
   )
 }
