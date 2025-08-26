@@ -31,7 +31,7 @@ export function CreateQuestionnairePage() {
 }
 
 function determineRequirement({
-  location = "San Francisco, CA", // hardcoded or extend schema later
+  location = "San Francisco, CA",
   interior = [],
   exterior = [],
   addition = ""
@@ -44,7 +44,6 @@ function determineRequirement({
   const structuralWork = ["deckConstruction", "garageMods"]
   const propertyAdditionWork = ["adu", "garageConversion", "basementAttic", "other"]
 
-  // In-House Review triggers
   if (
     (addition && propertyAdditionWork.includes(addition)) ||
     interior.includes("newBathroom") ||
@@ -56,7 +55,6 @@ function determineRequirement({
     return "IN_HOUSE"
   }
 
-  // OTC Review triggers
   if (
     interior.includes("bathroomRemodel") ||
     interior.includes("electrical") ||
@@ -66,12 +64,12 @@ function determineRequirement({
     return "OTC"
   }
 
-  // No permit otherwise
   return "NONE"
 }
 
 function QuestionnaireForm() {
   const [result, setResult] = useState<ResultType | null>(null)
+
   const form = useForm<CreateQuestionnaireSchema>({
     resolver: zodResolver(CREATE_QUESTIONNAIRE_SCHEMA),
     defaultValues: {
@@ -88,7 +86,6 @@ function QuestionnaireForm() {
   const exteriorSelected = workTypes.includes("exterior")
   const additionSelected = workTypes.includes("addition")
 
-  // Safety nets, clear dependent values when parent is off
   useEffect(() => {
     if (!interiorSelected) {
       setValue("interiorWorkDetails", [], { shouldDirty: true, shouldValidate: true })
@@ -142,7 +139,6 @@ function QuestionnaireForm() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  // Save like Create Project
   const { mutateAsync: createQuestionnaire } = useMutation(
     trpc.questionnaires.create.mutationOptions()
   )
@@ -150,8 +146,8 @@ function QuestionnaireForm() {
   const onSubmit = async (data: CreateQuestionnaireSchema) => {
     try {
       await createQuestionnaire(data)
-
       //const questionnaire = await createQuestionnaire(data)
+
       await queryClient.invalidateQueries({ queryKey: trpc.questionnaires.pathKey() })
       //navigate(`/questionnaires/${questionnaire.id}`)
 
@@ -167,10 +163,41 @@ function QuestionnaireForm() {
     }
   }
 
+  if (result !== null) {
+    return (
+      <div className="border rounded p-4 mt-4">
+        {result === "IN_HOUSE" && (
+          <>
+            <h2 className="font-bold text-lg">✅ In-House Review Process</h2>
+            <ul className="list-disc ml-5 mt-2">
+              <li>A building permit is required.</li>
+              <li>Include plan sets.</li>
+              <li>Submit application for in-house review.</li>
+            </ul>
+          </>
+        )}
+        {result === "OTC" && (
+          <>
+            <h2 className="font-bold text-lg">✅ Over-the-Counter Submission Process</h2>
+            <ul className="list-disc ml-5 mt-2">
+              <li>A building permit is required.</li>
+              <li>Submit application for OTC review.</li>
+            </ul>
+          </>
+        )}
+        {result === "NONE" && (
+          <>
+            <h2 className="font-bold text-lg">❌ No Permit Required</h2>
+            <p className="mt-2">Nothing is required! You’re set to build.</p>
+          </>
+        )}
+      </div>
+    )
+  }
+
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
-        {/* Q1: Work Types */}
         <FormField
           control={form.control}
           name="workTypes"
@@ -225,7 +252,6 @@ function QuestionnaireForm() {
           )}
         />
 
-        {/* Q2: Interior Work Details */}
         {interiorSelected && (
           <FormField
             control={form.control}
@@ -263,7 +289,6 @@ function QuestionnaireForm() {
           />
         )}
 
-        {/* Q3: Exterior Work Details */}
         {exteriorSelected && (
           <FormField
             control={form.control}
@@ -301,7 +326,6 @@ function QuestionnaireForm() {
           />
         )}
 
-        {/* Q4: Property Addition Details, single select */}
         {additionSelected && (
           <FormField
             control={form.control}
@@ -343,35 +367,6 @@ function QuestionnaireForm() {
           Create Questionnaire
         </Button>
       </form>
-      {result && (
-        <div className="border rounded p-4 mt-4">
-          {result === "IN_HOUSE" && (
-            <>
-              <h2 className="font-bold text-lg">✅ In-House Review Process</h2>
-              <ul className="list-disc ml-5 mt-2">
-                <li>A building permit is required.</li>
-                <li>Include plan sets.</li>
-                <li>Submit application for in-house review.</li>
-              </ul>
-            </>
-          )}
-          {result === "OTC" && (
-            <>
-              <h2 className="font-bold text-lg">✅ Over-the-Counter Submission Process</h2>
-              <ul className="list-disc ml-5 mt-2">
-                <li>A building permit is required.</li>
-                <li>Submit application for OTC review.</li>
-              </ul>
-            </>
-          )}
-          {result === "NONE" && (
-            <>
-              <h2 className="font-bold text-lg">❌ No Permit Required</h2>
-              <p className="mt-2">Nothing is required! You’re set to build.</p>
-            </>
-          )}
-        </div>
-      )}
     </Form>
   )
 }
